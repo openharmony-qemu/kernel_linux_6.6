@@ -1134,7 +1134,7 @@ bool icmp_build_probe(struct sk_buff *skb, struct icmphdr *icmphdr)
 			 * If IPv6 identifier lookup is unavailable, silently
 			 * discard the request instead of misreporting NO_IF.
 			 */
-			if (IS_ERR(dev))
+			if (IS_ERR_OR_NULL(dev))
 				return false;
 
 			dev_hold(dev);

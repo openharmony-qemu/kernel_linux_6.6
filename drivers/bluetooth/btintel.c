@@ -12,6 +12,8 @@
 #include <linux/acpi.h>
 #include <acpi/acpi_bus.h>
 #include <asm/unaligned.h>
+/* hci_req_sync_lock is defined in net/bluetooth/hci_request.h
+ * as mutex_lock(&hdev->req_lock) */
 
 #include <net/bluetooth/bluetooth.h>
 #include <net/bluetooth/hci_core.h>
@@ -241,7 +243,7 @@ static void btintel_hw_error(struct hci_dev *hdev, u8 code)
 
 	bt_dev_err(hdev, "Hardware error 0x%2.2x", code);
 
-	hci_req_sync_lock(hdev);
+	mutex_lock(&hdev->req_lock);
 
 	skb = __hci_cmd_sync(hdev, HCI_OP_RESET, 0, NULL, HCI_INIT_TIMEOUT);
 	if (IS_ERR(skb)) {
@@ -269,7 +271,7 @@ static void btintel_hw_error(struct hci_dev *hdev, u8 code)
 	kfree_skb(skb);
 
 unlock:
-	hci_req_sync_unlock(hdev);
+	mutex_unlock(&hdev->req_lock);
 }
 
 int btintel_version_info(struct hci_dev *hdev, struct intel_version *ver)

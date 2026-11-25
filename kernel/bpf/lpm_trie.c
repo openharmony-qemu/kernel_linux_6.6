@@ -7,6 +7,7 @@
  */
 
 #include <linux/bpf.h>
+#include <linux/bpf_local_storage.h>
 #include <linux/btf.h>
 #include <linux/err.h>
 #include <linux/slab.h>

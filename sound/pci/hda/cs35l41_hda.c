@@ -1408,21 +1408,20 @@ static int cs35l41_create_controls(struct cs35l41_hda *cs35l41)
 	if (ret)
 		goto err;
 
-
-err:
-	cs35l41_remove_controls(cs35l41);
-	return ret;
-
 	ret = snd_ctl_add(cs35l41->codec->card, snd_ctl_new1(&mute_override_ctl, cs35l41));
 	if (ret) {
 		dev_err(cs35l41->dev, "Failed to add KControl %s = %d\n", mute_override_ctl.name,
 			ret);
-		return ret;
+		goto err;
 	}
 
 	dev_dbg(cs35l41->dev, "Added Control %s\n", mute_override_ctl.name);
 
 	return 0;
+
+err:
+	cs35l41_remove_controls(cs35l41);
+	return ret;
 }
 
 static bool cs35l41_dsm_supported(acpi_handle handle, unsigned int commands)

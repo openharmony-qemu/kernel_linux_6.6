@@ -677,12 +677,12 @@ static int rockchip_get_bank_data(struct rockchip_pin_bank *bank)
 			dev_err(bank->dev, "cannot find debounce clk\n");
 			clk_disable_unprepare(bank->clk);
 			return -EINVAL;
+		}
 
 		ret = devm_add_action_or_reset(bank->dev, rockchip_clk_put,
 					       bank->db_clk);
 		if (ret)
 			return ret;
-		}
 	} else {
 		bank->gpio_regs = &gpio_regs_v1;
 		bank->gpio_type = GPIO_TYPE_V1;

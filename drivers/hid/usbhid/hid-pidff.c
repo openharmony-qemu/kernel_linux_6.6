@@ -1292,7 +1292,6 @@ static int pidff_check_autocenter(struct pidff_device *pidff,
 int hid_pidff_init_with_quirks(struct hid_device *hid, __u32 initial_quirks)
 {
 	struct pidff_device *pidff;
-	struct hid_input *hidinput = list_entry(hid->inputs.next,
 	struct hid_input *hidinput;
 	struct input_dev *dev;
 	int max_effects;

@@ -178,13 +178,11 @@ static void iso_chan_del(struct sock *sk, int err)
 
 	BT_DBG("sk %p, conn %p, err %d", sk, conn, err);
 
-	lock_sock(sk);
 	if (conn) {
 		iso_conn_lock(conn);
 		conn->sk = NULL;
 		iso_pi(sk)->conn = NULL;
 		iso_conn_unlock(conn);
-	release_sock(sk);
 
 		if (conn->hcon)
 			hci_conn_drop(conn->hcon);

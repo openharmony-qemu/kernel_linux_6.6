@@ -195,9 +195,7 @@ static inline void fwnode_init(struct fwnode_handle *fwnode,
 	fwnode->secondary = NULL;
 	fwnode->ops = ops;
 	fwnode->dev = NULL;
-	fwnode->dev = NULL;
 	INIT_LIST_HEAD(&fwnode->consumers);
-	fwnode->flags = 0;
 	INIT_LIST_HEAD(&fwnode->suppliers);
 	fwnode->flags = 0;
 }

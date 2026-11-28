@@ -1326,7 +1326,6 @@ static void sco_conn_ready(struct sco_conn *conn)
 
 		sk = sco_sock_alloc(sock_net(parent), NULL,
 				    BTPROTO_SCO, GFP_ATOMIC, 0);
-			release_sock(parent);
 		if (!sk)
 			goto release;
 		sco_sock_init(sk, parent);

@@ -104,6 +104,7 @@ static void memrnd(void *s, size_t n)
 	byte = (void *)dword;
 	while (n--)
 		*byte++ = rand();
+}
 
 TEST_F(tls_basic, recvmsg_nopad_retry_iov)
 {
@@ -150,7 +151,7 @@ TEST_F(tls_basic, recvmsg_nopad_retry_iov)
 	memset(expected_later_iov, 0x5a, sizeof(expected_later_iov));
 
 	/* A control record forces optimistic TLS 1.3 RX to retry. */
-	ret = tls_send_cmsg(self->fd, TLS_RECORD_TYPE_HANDSHAKE,
+	ret = tls_send_cmsg(self->fd, 0x16,
 			    payload, sizeof(payload), 0);
 	ASSERT_EQ(ret, sizeof(payload));
 
@@ -161,7 +162,6 @@ TEST_F(tls_basic, recvmsg_nopad_retry_iov)
 			 sizeof(later_iov)), 0);
 }
 
-}
 
 static void ulp_sock_pair(struct __test_metadata *_metadata,
 			  int *fd, int *cfd, bool *notls)

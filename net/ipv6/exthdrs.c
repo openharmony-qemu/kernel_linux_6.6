@@ -199,12 +199,12 @@ static bool ip6_parse_tlv(bool hopbyhop,
 			} else {
 				switch (nh[off]) {
 #if IS_ENABLED(CONFIG_IPV6_MIP6)
-			case IPV6_TLV_HAO:
-				if (!ipv6_dest_hao(skb, off))
-					return false;
+				case IPV6_TLV_HAO:
+					if (!ipv6_dest_hao(skb, off))
+						return false;
 
-				nh = skb_network_header(skb);
-				break;
+					nh = skb_network_header(skb);
+					break;
 #endif
 				default:
 					if (!ip6_tlvopt_unknown(skb, off,

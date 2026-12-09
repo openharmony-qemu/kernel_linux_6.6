@@ -1708,7 +1708,7 @@ void scmi_notification_quiesce(struct scmi_handle *handle)
 	if (!ni)
 		return;
 
-	disable_work_sync(&ni->init_work);
+	cancel_work_sync(&ni->init_work);
 }
 
 /**

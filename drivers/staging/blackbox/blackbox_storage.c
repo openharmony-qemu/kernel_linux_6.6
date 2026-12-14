@@ -82,13 +82,13 @@ static bool is_pstore_part_ready(char *pstore_file)
 	bool is_ready = false;
 
 	if (unlikely(!pstore_file))
-		return -EINVAL;
-	memset(pstore_file, 0, sizeof(*pstore_file));
+		return false;
+	memset(pstore_file, 0, PATH_MAX_LEN);
 
 	filp = file_open(PSTORE_MOUNT_POINT, O_RDONLY, 0);
 	if (IS_ERR(filp)) {
 		bbox_print_err("open %s failed! err is [%ld]\n", PSTORE_MOUNT_POINT, PTR_ERR(filp));
-		return -EBADF;
+		return false;
 	}
 
 	full_path = vmalloc(PATH_MAX_LEN);

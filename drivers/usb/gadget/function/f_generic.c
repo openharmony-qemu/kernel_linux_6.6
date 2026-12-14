@@ -1949,7 +1949,7 @@ static long usbfn_ioctl(struct file *file, unsigned int cmd, unsigned long value
             if (copy_from_user(&newfn, (void __user *)value, sizeof(struct FuncNew ))) {
                 return -EFAULT;
             }
-            if (newfn.nameLen == 0 || newfn.nameLen > (MAX_NAMNLEN - 7)) {
+            if (newfn.nameLen == 0 || newfn.nameLen > (MAX_NAMELEN - 7)) {
                 return -EINVAL;
             }
             newfn.name[newfn.nameLen] = '\0';

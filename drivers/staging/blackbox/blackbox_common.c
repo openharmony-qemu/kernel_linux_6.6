@@ -171,8 +171,6 @@ unsigned long long get_ticks(void)
 
 	struct timespec64 uptime;
 
-	ktime_get_ts64(&uptime);
-
 	ktime_get_boottime_ts64(&uptime);
 
 	return (u64)uptime.tv_sec;

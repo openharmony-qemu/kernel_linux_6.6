@@ -124,7 +124,6 @@ static int get_log_by_pstore(void *in, unsigned int inlen)
 {
 	char pstore_file[PATH_MAX_LEN];
 	struct file *filp = NULL;
-	char *pathname = NULL;
 	void *pbuf = NULL;
 	loff_t pos = 0;
 	static int retry;
@@ -146,11 +145,11 @@ static int get_log_by_pstore(void *in, unsigned int inlen)
 			return -EBADF;
 		}
 
-		printk("bbox %s %d, read %s is succ\n", __func__, __LINE__, getfullpath(filp) ? getfullpath(filp) : "");
+		pr_info("bbox %s %d, read %s is succ\n", __func__, __LINE__, pstore_file);
 		g_blackbox_flag = true;
 
-		file_close(filp);
 		file_delete(filp);
+		file_close(filp);
 		return 0;
 	}
 

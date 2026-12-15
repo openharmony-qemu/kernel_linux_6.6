@@ -40,7 +40,6 @@ int full_write_file(const char *pfile_path, char *buf,
 		size_t buf_size, bool is_append)
 {
 	struct file *filp = NULL;
-	char *pathname = NULL;
 	loff_t pos = 0;
 	int ret = -1;
 
@@ -61,8 +60,7 @@ int full_write_file(const char *pfile_path, char *buf,
 	file_close(filp);
 
 	if (ret < 0) {
-		pathname = getfullpath(filp);
-		bbox_print_err("write [%s] failed! [%d]\n", pathname ? pathname : "", ret);
+		bbox_print_err("write [%s] failed! [%d]\n", pfile_path, ret);
 		return ret;
 	}
 
@@ -236,7 +234,7 @@ int file_delete(struct file *filp)
 
 char *getfullpath(struct file *filp)
 {
-	char *buf = NULL, *path = NULL;
+	char *buf = NULL, *path = NULL, *result = NULL;
 
 	if (unlikely(!filp))
 		return NULL;
@@ -248,8 +246,10 @@ char *getfullpath(struct file *filp)
 
 	// get the path
 	path = d_path(&filp->f_path, buf, PATH_MAX);
+	if (!IS_ERR(path))
+		result = kstrdup(path, GFP_KERNEL);
 
 	kfree(buf);
 
-	return path;
+	return result;
 }

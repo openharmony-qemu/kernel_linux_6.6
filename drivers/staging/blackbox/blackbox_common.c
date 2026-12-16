@@ -229,25 +229,3 @@ int file_delete(struct file *filp)
 
 	return ret;
 }
-
-char *getfullpath(struct file *filp)
-{
-	char *buf = NULL, *path = NULL, *result = NULL;
-
-	if (unlikely(!filp))
-		return NULL;
-
-	buf = kmalloc(PATH_MAX, GFP_KERNEL);
-	if (unlikely(!buf))
-		return NULL;
-	memset(buf, 0, PATH_MAX);
-
-	// get the path
-	path = d_path(&filp->f_path, buf, PATH_MAX);
-	if (!IS_ERR(path))
-		result = kstrdup(path, GFP_KERNEL);
-
-	kfree(buf);
-
-	return result;
-}

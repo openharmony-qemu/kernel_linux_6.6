@@ -2118,7 +2118,8 @@ next_node:
 	if (next_node) {
 		p = __node_2_pdl(next_node);
 
-		if (pick_dl_task(rq, p, cpu))
+		/* skip tasks that cannot be migrated */
+		if (pick_dl_task(rq, p, cpu) && !is_migration_disabled(p))
 			return p;
 
 		next_node = rb_next(next_node);

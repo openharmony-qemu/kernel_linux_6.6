@@ -1882,7 +1882,8 @@ static struct task_struct *pick_highest_pushable_task(struct rq *rq, int cpu)
 		return NULL;
 
 	plist_for_each_entry(p, head, pushable_tasks) {
-		if (pick_rt_task(rq, p, cpu))
+		/* skip tasks that cannot be migrated */
+		if (pick_rt_task(rq, p, cpu) && !is_migration_disabled(p))
 			return p;
 	}
 

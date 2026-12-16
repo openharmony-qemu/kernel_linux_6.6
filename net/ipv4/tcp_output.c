@@ -1466,6 +1466,15 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 	}
 #endif
 
+#if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
+	if (tcp_mytcp_active(sk)) {
+		tp->mytcp_wmem_last = refcount_read(&sk->sk_wmem_alloc);
+		tp->mytcp_wmem = refcount_read(&sk->sk_wmem_alloc);
+		tp->mytcp_est_queue = tp->mytcp_wmem / TCP_MYTCP_QUEUE_UNIT_BYTES;
+		tp->mytcp_wmem_add_flag = 1;
+	}
+#endif
+
 	skb_set_dst_pending_confirm(skb, READ_ONCE(sk->sk_dst_pending_confirm));
 
 	/* Build TCP header and checksum it. */
@@ -1527,6 +1536,10 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 		tcp_event_data_sent(tp, sk);
 		tp->data_segs_out += tcp_skb_pcount(skb);
 		tp->bytes_sent += skb->len - tcp_header_size;
+#if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
+		if (tcp_mytcp_active(sk))
+			tp->mytcp_bytes_send += skb->len - tcp_header_size;
+#endif
 	}
 
 	if (after(tcb->end_seq, tp->snd_nxt) || tcb->seq == tcb->end_seq)
@@ -2754,6 +2767,28 @@ static bool tcp_small_queue_check(struct sock *sk, const struct sk_buff *skb,
 			limit = TCP_FBE_FASTSTART_TSQ_LIMIT;
 	} else if (tcp_fbe_has_state(tp)) {
 		tcp_fbe_reset_state(tp);
+	}
+#endif
+
+#if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
+	if (tcp_mytcp_active(sk)) {
+		struct tcp_sock *tp = tcp_sk(sk);
+
+		tp->mytcp_wmem = refcount_read(&sk->sk_wmem_alloc);
+		tp->mytcp_est_queue = tp->mytcp_wmem / TCP_MYTCP_QUEUE_UNIT_BYTES;
+
+		if (tp->mytcp_est_queue > tp->mytcp_est_queue_last)
+			tp->mytcp_est_max_queue = tp->mytcp_est_queue;
+
+		tp->mytcp_est_queue_last = tp->mytcp_est_queue;
+
+		if (tp->mytcp_wmem_add_flag &&
+		    tp->mytcp_wmem_last > tp->mytcp_wmem) {
+			tp->mytcp_round_flag = true;
+			tp->mytcp_wmem_add_flag = 0;
+			tp->mytcp_est_rq = tp->mytcp_wmem / TCP_MYTCP_QUEUE_UNIT_BYTES;
+			tp->mytcp_est_max_queue_real = tp->mytcp_est_max_queue;
+		}
 	}
 #endif
 

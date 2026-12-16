@@ -566,6 +566,17 @@ config TCP_CONG_VEGAS
 	  window. TCP Vegas should provide less packet loss, but it is
 	  not as aggressive as TCP Reno.
 
+config TCP_CONG_MYTCP
+	tristate "TCP MYTCP"
+	default n
+	help
+	  QCC/MYTCP uses sender-side queue and RTT estimates to adjust
+	  the congestion window. ECN feedback is used when negotiated
+	  with the peer. Select the algorithm through TCP_CONGESTION.
+
+	  To build this algorithm as a module, choose M here. The module
+	  will be called tcp_mytcp.
+
 config TCP_CONG_NV
 	tristate "TCP NV"
 	default n

@@ -461,7 +461,7 @@ struct tcp_sock {
 	struct request_sock __rcu *fastopen_rsk;
 	struct saved_syn *saved_syn;
 
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	/* accounting */
 	u64 fbe_bytes_sent_count;
 	u64 fbe_bytes_acked_count;
@@ -504,7 +504,7 @@ struct tcp_sock {
 	u8 fbe_wmem_add_flag;
 	u8 fbe_active;
 	u8 fbe_queue_correction_pending;
-	/* FBE new code end */
+#endif
 };
 
 enum tsq_enum {

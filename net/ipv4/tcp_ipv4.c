@@ -3211,11 +3211,11 @@ static int __net_init tcp_sk_init(struct net *net)
 {
 	net->ipv4.sysctl_tcp_ecn = 2;
 	net->ipv4.sysctl_tcp_ecn_fallback = 1;
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	net->ipv4.sysctl_tcp_fbe_enable = 0;
 	net->ipv4.sysctl_tcp_fbe_max_bw_mbps = TCP_FBE_DEFAULT_MAX_BW_MBPS;
 	atomic_set(&net->ipv4.tcp_fbe_generation, 0);
-	/* FBE new code end */
+#endif
 
 	net->ipv4.sysctl_tcp_base_mss = TCP_BASE_MSS;
 	net->ipv4.sysctl_tcp_min_snd_mss = TCP_MIN_SND_MSS;

@@ -1236,7 +1236,7 @@ INDIRECT_CALLABLE_DECLARE(int ip_queue_xmit(struct sock *sk, struct sk_buff *skb
 INDIRECT_CALLABLE_DECLARE(int inet6_csk_xmit(struct sock *sk, struct sk_buff *skb, struct flowi *fl));
 INDIRECT_CALLABLE_DECLARE(void tcp_v4_send_check(struct sock *sk, struct sk_buff *skb));
 
-/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 static void update_fbe_start_of_round(struct tcp_sock *tp, struct tcphdr *th)
 {
 	u64 now = tcp_clock_us();
@@ -1247,13 +1247,10 @@ static void update_fbe_start_of_round(struct tcp_sock *tp, struct tcphdr *th)
 	tp->fbe_time_first_of_round_send = now;
 	tp->fbe_time_end_of_round_send = now;
 	tp->fbe_time_last_send = now;
-	return;
 }
-/* FBE new code end */
 
-/* FBE new code start */
 static int update_fbe_est_link(struct sk_buff *skb,
-                   struct tcp_sock *tp, struct tcphdr *th)
+			       struct tcp_sock *tp, struct tcphdr *th)
 {
 	u64 t1;
 	u64 t2;
@@ -1276,37 +1273,33 @@ static int update_fbe_est_link(struct sk_buff *skb,
 		      skb->len - tcp_hdrlen(skb) : 0;
 
 	/* SYN packets do not contribute payload bytes. */
-	if (th->syn){
+	if (th->syn) {
 		tp->fbe_bytes_sent_count = 0;
-	}
-	else if (payload_len >= tp->mss_cache) {
+	} else if (payload_len >= tp->mss_cache) {
 		/* Count transmitted payload once a full MSS is available. */
 		tp->fbe_bytes_sent_count += payload_len;
 
 		/* Begin sampling after more than 1.5 MSS has been sent. */
 		if (tp->fbe_bytes_sent_count > start_threshold &&
 		    !tp->fbe_cal_bdp_start_flag) {
-			update_fbe_start_of_round(tp,th);
+			update_fbe_start_of_round(tp, th);
 			/* ACK bytes and send time must begin at the same data byte. */
 			tp->fbe_ack_seq = tp->fbe_start_of_round_seq;
 			tp->fbe_last_ack_seq = tp->fbe_start_of_round_seq;
 			tp->fbe_bytes_acked_count = 0;
 			tp->fbe_cal_bdp_start_flag = 1;
 			tp->fbe_bytes_sent_count = payload_len;
-
-		}
-		else if (after(tp->fbe_ack_seq, tp->fbe_start_of_round_seq) &&
-			 tp->fbe_cal_bdp_start_flag) {
+		} else if (after(tp->fbe_ack_seq, tp->fbe_start_of_round_seq) &&
+			   tp->fbe_cal_bdp_start_flag) {
 			/* An ACK beyond the round boundary closes the previous round. */
 
 			/* Elapsed send time within the previous round. */
 			t1 = tp->fbe_time_end_of_round_send - tp->fbe_time_first_of_round_send;
 
-			if (tp->fbe_min_rtt > t1){
+			if (tp->fbe_min_rtt > t1) {
 				/* Additional wait caused by exhausting the send window. */
 				tp->fbe_time_wait = tp->fbe_min_rtt - t1;
-			}
-			else{
+			} else {
 				tp->fbe_time_wait = 0;
 			}
 
@@ -1314,28 +1307,24 @@ static int update_fbe_est_link(struct sk_buff *skb,
 			t2 = (tcp_clock_us() - tp->fbe_time_end_of_round_send);
 
 			/* Accumulate send time excluding the window-limited wait. */
-			if(t2 > tp->fbe_time_wait){
+			if (t2 > tp->fbe_time_wait)
 				tp->fbe_time_used += (t2 - tp->fbe_time_wait);
-			}
 
 			/* Start the next RTT round and refresh its sequence and time. */
-			update_fbe_start_of_round(tp,th);
+			update_fbe_start_of_round(tp, th);
 
 			/* Mark the start of a new RTT round. */
 			tp->fbe_flag = 1;
 
 			tp->fbe_init_wind_flag++;
-
-		}
-		else if (tp->fbe_cal_bdp_start_flag){
+		} else if (tp->fbe_cal_bdp_start_flag) {
 			/* Handle later packets sent within the same RTT round. */
 
 			/* Use the first-send timestamp when the round has just started. */
-			if(tp->fbe_time_end_of_round_send == 0 || tp->fbe_flag == 1){
+			if (tp->fbe_time_end_of_round_send == 0 || tp->fbe_flag == 1) {
 				tp->fbe_time_last_send = tp->fbe_time_first_of_round_send;
 				tp->fbe_flag = 0;
-			}
-			else{
+			} else {
 				/* Otherwise use the previous last-send timestamp. */
 				tp->fbe_time_last_send = tp->fbe_time_end_of_round_send;
 			}
@@ -1346,20 +1335,17 @@ static int update_fbe_est_link(struct sk_buff *skb,
 			/* Accumulate inter-send gaps within the RTT round. */
 			tp->fbe_send_gap = tp->fbe_time_end_of_round_send - tp->fbe_time_last_send;
 			if (tp->fbe_send_gap < half_rtt_us) {
-				if (tp->fbe_send_gap > tp->fbe_send_gap_max){
+				if (tp->fbe_send_gap > tp->fbe_send_gap_max)
 					tp->fbe_send_gap_max = tp->fbe_send_gap;
-				}
 				tp->fbe_time_used += tp->fbe_send_gap;
-			}
-			else{
+			} else {
 				tp->fbe_time_used += tp->fbe_send_gap_max;
 			}
-
 		}
 	}
 	return 0;
 }
-/* FBE new code end */
+#endif
 
 /* This routine actually transmits TCP packets queued in by
  * tcp_do_sendmsg().  This is used by both the initial
@@ -1385,20 +1371,20 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 	struct tcp_md5sig_key *md5;
 	struct tcphdr *th;
 	u64 prior_wstamp;
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	bool fbe_enabled;
-	/* FBE new code end */
+#endif
 	int err;
 
 	BUG_ON(!skb || !tcp_skb_pcount(skb));
 	tp = tcp_sk(sk);
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	fbe_enabled = tcp_fbe_enabled(sk);
 	if (fbe_enabled)
 		tcp_fbe_mark_active(tp);
 	else if (tcp_fbe_has_state(tp))
 		tcp_fbe_reset_state(tp);
-	/* FBE new code end */
+#endif
 	prior_wstamp = tp->tcp_wstamp_ns;
 	tp->tcp_wstamp_ns = max(tp->tcp_wstamp_ns, tp->tcp_clock_cache);
 	skb_set_delivery_time(skb, tp->tcp_wstamp_ns, SKB_CLOCK_MONOTONIC);
@@ -1473,12 +1459,12 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 	skb->destructor = skb_is_tcp_pure_ack(skb) ? __sock_wfree : tcp_wfree;
 	refcount_add(skb->truesize, &sk->sk_wmem_alloc);
 
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	if (fbe_enabled) {
 		tp->fbe_wmem_last = refcount_read(&sk->sk_wmem_alloc);
 		tp->fbe_wmem_add_flag = 1;
 	}
-	/* FBE new code end */
+#endif
 
 	skb_set_dst_pending_confirm(skb, READ_ONCE(sk->sk_dst_pending_confirm));
 
@@ -1561,12 +1547,11 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 
 	tcp_add_tx_delay(skb, tp);
 
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	if (fbe_enabled) {
 		/* Estimate bandwidth while in slow start. */
-		if (tcp_in_slow_start(tp)) {
+		if (tcp_in_slow_start(tp))
 			update_fbe_est_link(skb, tp, th);
-		}
 
 		/* CUBIC consumes this one-shot request on a validated ACK. */
 		if (tp->fbe_calc && tp->fbe_round_flag >= 1 &&
@@ -1579,7 +1564,7 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 		}
 	}
 
-	/* FBE new code end */
+#endif
 
 	err = INDIRECT_CALL_INET(icsk->icsk_af_ops->queue_xmit,
 				 inet6_csk_xmit, ip_queue_xmit,
@@ -2736,10 +2721,10 @@ static bool tcp_small_queue_check(struct sock *sk, const struct sk_buff *skb,
 				  unsigned int factor)
 {
 	unsigned long limit;
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	struct tcp_sock *tp = tcp_sk(sk);
 	bool fbe_enabled = tcp_fbe_enabled(sk);
-	/* FBE new code end */
+#endif
 
 	limit = max_t(unsigned long,
 		      2 * skb->truesize,
@@ -2749,13 +2734,13 @@ static bool tcp_small_queue_check(struct sock *sk, const struct sk_buff *skb,
 			      READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_limit_output_bytes));
 	limit <<= factor;
 
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	if (fbe_enabled) {
 		tcp_fbe_mark_active(tp);
 		/* Estimate outstanding lower-layer queue occupancy. */
 		/* Use an approximate skb truesize to convert memory to packet count. */
 		tp->fbe_wmem = refcount_read(&sk->sk_wmem_alloc);
-		if ((tp->fbe_wmem_add_flag == 1) && (tp->fbe_wmem_last > tp->fbe_wmem)) {
+		if (tp->fbe_wmem_add_flag == 1 && tp->fbe_wmem_last > tp->fbe_wmem) {
 			tp->fbe_round_flag++;
 			tp->fbe_wmem_add_flag = 0;
 			tp->fbe_est_rq = tp->fbe_wmem /
@@ -2770,7 +2755,7 @@ static bool tcp_small_queue_check(struct sock *sk, const struct sk_buff *skb,
 	} else if (tcp_fbe_has_state(tp)) {
 		tcp_fbe_reset_state(tp);
 	}
-	/* FBE new code end */
+#endif
 
 	if (static_branch_unlikely(&tcp_tx_delay_enabled) &&
 	    tcp_sk(sk)->tcp_tx_delay) {

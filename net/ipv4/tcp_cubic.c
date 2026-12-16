@@ -321,8 +321,8 @@ tcp_friendliness:
 	ca->cnt = max(ca->cnt, 2U);
 }
 
-/*
- * A local queue signal is not a TCP loss event.  Consume it here, before
+#ifdef CONFIG_TCP_FBE
+/* A local queue signal is not a TCP loss event.  Consume it here, before
  * normal ACK-driven growth, and only while the initial CUBIC epoch has not
  * started.  Recovery, HyStart exit and later slow starts own their windows.
  */
@@ -368,12 +368,14 @@ static bool cubictcp_fbe_correct_startup(struct sock *sk)
 	/* Preserve the measured BDP; reach_thresh prevents its reapplication. */
 	return true;
 }
+#endif
 
 __bpf_kfunc static void cubictcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
 	struct bictcp *ca = inet_csk_ca(sk);
 
+#ifdef CONFIG_TCP_FBE
 	if (tcp_fbe_enabled(sk) &&
 	    (!tcp_in_slow_start(tp) || !tcp_in_initial_slowstart(tp))) {
 		tcp_fbe_mark_active(tp);
@@ -382,6 +384,7 @@ __bpf_kfunc static void cubictcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 	}
 	if (cubictcp_fbe_correct_startup(sk))
 		return;
+#endif
 
 	if (!tcp_is_cwnd_limited(sk))
 		return;
@@ -414,6 +417,7 @@ __bpf_kfunc static u32 cubictcp_recalc_ssthresh(struct sock *sk)
 
 __bpf_kfunc static void cubictcp_state(struct sock *sk, u8 new_state)
 {
+#ifdef CONFIG_TCP_FBE
 	struct tcp_sock *tp = tcp_sk(sk);
 
 	if (new_state != TCP_CA_Open && new_state != TCP_CA_Disorder &&
@@ -422,6 +426,8 @@ __bpf_kfunc static void cubictcp_state(struct sock *sk, u8 new_state)
 		tp->fbe_queue_correction_pending = 0;
 		tp->fbe_reach_thresh = 1;
 	}
+#endif
+
 	if (new_state == TCP_CA_Loss) {
 		bictcp_reset(inet_csk_ca(sk));
 		bictcp_hystart_reset(sk);
@@ -524,8 +530,6 @@ __bpf_kfunc static void cubictcp_acked(struct sock *sk, const struct ack_sample 
 	if (sample->rtt_us < 0)
 		return;
 
-	/* FBE min RTT is maintained by the TCP core RTT estimator. */
-
 	/* Discard delay samples right after fast recovery */
 	if (ca->epoch_start && (s32)(tcp_jiffies32 - ca->epoch_start) < HZ)
 		return;
@@ -543,7 +547,9 @@ __bpf_kfunc static void cubictcp_acked(struct sock *sk, const struct ack_sample 
 }
 
 static struct tcp_congestion_ops cubictcp __read_mostly = {
+#ifdef CONFIG_TCP_FBE
 	.flags		= TCP_CONG_FBE,
+#endif
 	.init		= cubictcp_init,
 	.ssthresh	= cubictcp_recalc_ssthresh,
 	.cong_avoid	= cubictcp_cong_avoid,

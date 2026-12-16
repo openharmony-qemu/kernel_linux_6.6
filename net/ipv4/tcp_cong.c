@@ -273,9 +273,11 @@ void tcp_cleanup_congestion_control(struct sock *sk)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
 
+#ifdef CONFIG_TCP_FBE
 	/* Switching congestion algorithms must not carry an FBE request over. */
 	if (tcp_fbe_has_state(tcp_sk(sk)))
 		tcp_fbe_reset_state(tcp_sk(sk));
+#endif
 	if (icsk->icsk_ca_ops->release)
 		icsk->icsk_ca_ops->release(sk);
 	bpf_module_put(icsk->icsk_ca_ops, icsk->icsk_ca_ops->owner);
@@ -460,13 +462,13 @@ int tcp_set_congestion_control(struct sock *sk, const char *name, bool load,
 __bpf_kfunc u32 tcp_slow_start(struct tcp_sock *tp, u32 acked)
 {
 	u32 cwnd = min(tcp_snd_cwnd(tp) + acked, tp->snd_ssthresh);
-	/* FBE new code start: keep exponential growth as floor */
+#ifdef CONFIG_TCP_FBE
 	u32 target_cwnd = cwnd;
-	/* FBE new code end */
+#endif
 
 	acked -= cwnd - tcp_snd_cwnd(tp);
 
-	/* FBE modified code start: apply BDP estimate without being slower than default slow start */
+#ifdef CONFIG_TCP_FBE
 	if (tcp_fbe_enabled(&tp->inet_conn.icsk_inet.sk) &&
 	    tcp_in_initial_slowstart(tp) &&
 	    inet_csk(&tp->inet_conn.icsk_inet.sk)->icsk_ca_state == TCP_CA_Open &&
@@ -476,8 +478,9 @@ __bpf_kfunc u32 tcp_slow_start(struct tcp_sock *tp, u32 acked)
 		target_cwnd = min(target_cwnd, tp->snd_ssthresh);
 	}
 	tcp_snd_cwnd_set(tp, min(target_cwnd, tp->snd_cwnd_clamp));
-	/* FBE modified code end */
-
+#else
+	tcp_snd_cwnd_set(tp, min(cwnd, tp->snd_cwnd_clamp));
+#endif
 
 	return acked;
 }

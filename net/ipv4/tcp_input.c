@@ -69,13 +69,15 @@
 #include <linux/module.h>
 #include <linux/sysctl.h>
 #include <linux/kernel.h>
-/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 #include <linux/netdevice.h>
 #include <linux/if_arp.h>
-/* FBE new code end */
+#endif
 #include <linux/prefetch.h>
 #include <net/dst.h>
+#ifdef CONFIG_TCP_FBE
 #include <net/route.h>
+#endif
 #include <net/tcp.h>
 #include <net/inet_common.h>
 #include <linux/ipsec.h>
@@ -85,9 +87,11 @@
 #include <linux/jump_label_ratelimit.h>
 #include <net/busy_poll.h>
 #include <net/mptcp.h>
+#ifdef CONFIG_TCP_FBE
 #if IS_ENABLED(CONFIG_IPV6)
 #include <net/ipv6.h>
 #include <net/ip6_fib.h>
+#endif
 #endif
 
 int sysctl_tcp_max_orphans __read_mostly = NR_FILE;
@@ -878,6 +882,7 @@ static void tcp_rtt_estimator(struct sock *sk, long mrtt_us)
 	long m = mrtt_us; /* RTT */
 	u32 srtt = tp->srtt_us;
 
+#ifdef CONFIG_TCP_FBE
 	/* Keep FBE RTT sampling in TCP core so it is independent of CUBIC. */
 	if (tcp_fbe_enabled(sk) && mrtt_us > 0 &&
 	    !tp->fbe_calc && !tp->fbe_reach_thresh) {
@@ -887,6 +892,7 @@ static void tcp_rtt_estimator(struct sock *sk, long mrtt_us)
 		if (!tp->fbe_min_rtt || tp->fbe_min_rtt > fbe_rtt_us)
 			tp->fbe_min_rtt = fbe_rtt_us;
 	}
+#endif
 
 	/*	The following amusing code comes from Jacobson's
 	 *	article in SIGCOMM '88.  Note that rtt and mdev
@@ -1014,12 +1020,12 @@ static void tcp_set_rto(struct sock *sk)
 	tcp_bound_rto(sk);
 }
 
-/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 /* Use the larger startup window only on an on-link Ethernet-like route.
  * The route and address checks do not provide an RTT measurement.
  */
 static bool tcp_fbe_local_route_candidate(const struct sock *sk,
-					 const struct dst_entry *dst)
+					  const struct dst_entry *dst)
 {
 	if (!dst || !dst->dev || !dst->ops || dst->dev->type != ARPHRD_ETHER ||
 	    (dst->dev->flags & IFF_POINTOPOINT) || dst->lwtstate ||
@@ -1053,9 +1059,7 @@ static bool tcp_fbe_local_route_candidate(const struct sock *sk,
 #endif
 	return false;
 }
-/* FBE new code end */
 
-/* FBE new code start */
 static int tcp_ring_avail_bytes(const struct sock *sk,
 				const struct tcp_sock *tp,
 				const struct dst_entry *dst)
@@ -1096,13 +1100,12 @@ static int tcp_ring_avail_bytes(const struct sock *sk,
 
 	return min_t(int, bql_avail, (int)desc_avail);
 }
-/* FBE new code end */
+#endif
 
 __u32 tcp_init_cwnd(const struct tcp_sock *tp, const struct dst_entry *dst)
 {
 	__u32 cwnd = (dst ? dst_metric(dst, RTAX_INITCWND) : 0);
-
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	const struct sock *sk = &tp->inet_conn.icsk_inet.sk;
 	int ring_avail;
 
@@ -1110,8 +1113,7 @@ __u32 tcp_init_cwnd(const struct tcp_sock *tp, const struct dst_entry *dst)
 	if (cwnd)
 		return min_t(__u32, cwnd, tp->snd_cwnd_clamp);
 
-	/*
-	 * LAN-only boost:
+	/* LAN-only boost:
 	 * 128 MSS when ring space is low, 192 MSS in the middle, and 256 MSS when
 	 * enough device queue space is available. Non-LAN paths keep defaults.
 	 */
@@ -1131,7 +1133,7 @@ __u32 tcp_init_cwnd(const struct tcp_sock *tp, const struct dst_entry *dst)
 			cwnd = max_t(__u32, cwnd, TCP_INIT_CWND);
 		return min_t(__u32, cwnd, tp->snd_cwnd_clamp);
 	}
-	/* FBE new code end */
+#endif
 
 	if (!cwnd)
 		cwnd = TCP_INIT_CWND;
@@ -3810,10 +3812,6 @@ static int tcp_ack_update_window(struct sock *sk, const struct sk_buff *skb, u32
 		if (tp->snd_wnd != nwin) {
 			tp->snd_wnd = nwin;
 
-			/* FBE uses cwnd/TSQ for acceleration and must keep the
-			 * receive window exactly as advertised by the peer.
-			 */
-
 			/* Note, it is the only place, where
 			 * fast path is recovered for sending TCP.
 			 */
@@ -4021,6 +4019,7 @@ static u32 tcp_newly_delivered(struct sock *sk, u32 prior_delivered, int flag)
 	return delivered;
 }
 
+#ifdef CONFIG_TCP_FBE
 static void tcp_fbe_calc_bdp(struct tcp_sock *tp)
 {
 	u64 bdp;
@@ -4038,8 +4037,8 @@ static void tcp_fbe_calc_bdp(struct tcp_sock *tp)
 	/* A valid estimate smaller than one segment must not publish zero. */
 	tp->fbe_bdp = clamp_t(u64, bdp, 1, U32_MAX);
 	tp->fbe_calc = 1; /* Publish a valid BDP estimate. */
-	return;
 }
+#endif
 
 /* This routine deals with incoming acks, but not outgoing ones. */
 static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
@@ -4089,6 +4088,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
 	if (after(ack, tp->snd_nxt))
 		return -SKB_DROP_REASON_TCP_ACK_UNSENT_DATA;
 
+#ifdef CONFIG_TCP_FBE
 	/* FBE only observes ACKs inside the TCP core's accepted sequence range.
 	 * Freeze both byte and time accounting once the estimate is published.
 	 */
@@ -4118,8 +4118,8 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
 				/* bytes * 8 / microseconds is numerically Mbps. */
 				throughput = div64_u64(tp->fbe_bytes_acked_count * 8,
 						       tp->fbe_time_used);
-				max_bw_mbps = READ_ONCE(sock_net(sk)->ipv4.
-						       sysctl_tcp_fbe_max_bw_mbps);
+				max_bw_mbps =
+					READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_fbe_max_bw_mbps);
 				tp->fbe_throughput = min_t(u64, throughput, max_bw_mbps);
 				if (tp->fbe_throughput)
 					tcp_fbe_calc_bdp(tp);
@@ -4128,6 +4128,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
 	} else if (tcp_fbe_has_state(tp)) {
 		tcp_fbe_reset_state(tp);
 	}
+#endif
 
 	if (after(ack, prior_snd_una)) {
 		flag |= FLAG_SND_UNA_ADVANCED;

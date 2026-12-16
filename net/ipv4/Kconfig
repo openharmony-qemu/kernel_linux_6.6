@@ -466,6 +466,17 @@ config INET_DIAG_DESTROY
 	  had been disconnected.
 	  If unsure, say N.
 
+config TCP_FBE
+	bool "TCP fast bandwidth estimation for slow start"
+	default n
+	help
+	  Build support for fast bandwidth estimation during TCP slow start.
+	  This requires a congestion control algorithm with FBE support,
+	  such as CUBIC. The feature remains disabled at run time until
+	  net.ipv4.tcp_fbe_enable is set to 1 in the network namespace.
+
+	  If unsure, say N.
+
 menuconfig TCP_CONG_ADVANCED
 	bool "TCP: advanced congestion control"
 	help

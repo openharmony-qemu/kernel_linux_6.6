@@ -10,7 +10,9 @@
 #include <linux/seqlock.h>
 #include <linux/init.h>
 #include <linux/slab.h>
+#ifdef CONFIG_TCP_FBE
 #include <linux/mutex.h>
+#endif
 #include <net/icmp.h>
 #include <net/ip.h>
 #include <net/ip_fib.h>
@@ -46,6 +48,8 @@ static unsigned int tcp_child_ehash_entries_max = 16 * 1024 * 1024;
 static unsigned int udp_child_hash_entries_max = UDP_HTABLE_SIZE_MAX;
 static int tcp_plb_max_rounds = 31;
 static int tcp_plb_max_cong_thresh = 256;
+
+#ifdef CONFIG_TCP_FBE
 /* This bounds the configurable ceiling, not the measured bandwidth. */
 static unsigned int tcp_fbe_max_bw_min = 1;
 static unsigned int tcp_fbe_max_bw_max = 100000;
@@ -54,7 +58,7 @@ static DEFINE_MUTEX(tcp_fbe_config_lock);
 
 /* Version state changes so inactive flows cannot consume stale requests. */
 static int tcp_fbe_enable_handler(struct ctl_table *table, int write,
-				 void *buffer, size_t *lenp, loff_t *ppos)
+				  void *buffer, size_t *lenp, loff_t *ppos)
 {
 	struct net *net = container_of(table->data, struct net,
 				      ipv4.sysctl_tcp_fbe_enable);
@@ -77,6 +81,7 @@ static int tcp_fbe_enable_handler(struct ctl_table *table, int write,
 		mutex_unlock(&tcp_fbe_config_lock);
 	return ret;
 }
+#endif
 
 /* obsolete */
 static int sysctl_tcp_low_latency __read_mostly;
@@ -717,7 +722,7 @@ static struct ctl_table ipv4_net_table[] = {
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= SYSCTL_ONE,
 	},
-	/* FBE new code start */
+#ifdef CONFIG_TCP_FBE
 	{
 		.procname	= "tcp_fbe_enable",
 		.data		= &init_net.ipv4.sysctl_tcp_fbe_enable,
@@ -736,7 +741,7 @@ static struct ctl_table ipv4_net_table[] = {
 		.extra1		= &tcp_fbe_max_bw_min,
 		.extra2		= &tcp_fbe_max_bw_max,
 	},
-	/* FBE new code end */
+#endif
 	{
 		.procname	= "ip_dynaddr",
 		.data		= &init_net.ipv4.sysctl_ip_dynaddr,

@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Harbin Institute of Technology
  */
-#ifndef _TCP_MYTCP_H
-#define _TCP_MYTCP_H
+#ifndef _TCP_QCC_H
+#define _TCP_QCC_H
 
 #include <linux/types.h>
 
@@ -30,4 +30,4 @@ struct mytcp {
 	bool batch_owned;
 };
 
-#endif /* _TCP_MYTCP_H */
+#endif /* _TCP_QCC_H */

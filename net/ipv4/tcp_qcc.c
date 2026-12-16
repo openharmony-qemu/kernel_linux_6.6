@@ -3,7 +3,7 @@
 #include <linux/module.h>
 #include <net/tcp.h>
 
-#include "tcp_mytcp.h"
+#include "tcp_qcc.h"
 
 static const u32 mytcp_min_queue_budget = 10;
 static const u32 mytcp_pipe_budget_us = 1000;

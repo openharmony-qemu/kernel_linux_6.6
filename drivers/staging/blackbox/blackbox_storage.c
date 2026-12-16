@@ -126,7 +126,7 @@ static int get_log_by_pstore(void *in, unsigned int inlen)
 	struct file *filp = NULL;
 	void *pbuf = NULL;
 	loff_t pos = 0;
-	static int retry;
+	int retry = 0;
 	int ret = -1;
 
 	memset(pstore_file, 0, PATH_MAX_LEN);

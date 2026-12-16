@@ -7,6 +7,7 @@
 #define __NETNS_IPV4_H__
 
 #include <linux/uidgid.h>
+#include <linux/atomic.h>
 #include <net/inet_frag.h>
 #include <linux/rcupdate.h>
 #include <linux/seqlock.h>
@@ -93,6 +94,11 @@ struct netns_ipv4 {
 
 	u8 sysctl_tcp_ecn;
 	u8 sysctl_tcp_ecn_fallback;
+	/* FBE new code start */
+	u8 sysctl_tcp_fbe_enable;
+	u32 sysctl_tcp_fbe_max_bw_mbps;
+	atomic_t tcp_fbe_generation;
+	/* FBE new code end */
 
 	u8 sysctl_ip_default_ttl;
 	u8 sysctl_ip_no_pmtu_disc;

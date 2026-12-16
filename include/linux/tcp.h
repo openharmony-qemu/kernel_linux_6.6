@@ -460,6 +460,51 @@ struct tcp_sock {
 	 */
 	struct request_sock __rcu *fastopen_rsk;
 	struct saved_syn *saved_syn;
+
+	/* FBE new code start */
+	/* accounting */
+	u64 fbe_bytes_sent_count;
+	u64 fbe_bytes_acked_count;
+
+	/* round/ack sequencing */
+	u32 fbe_start_of_round_seq;
+	/* Frozen once fbe_calc or fbe_reach_thresh stops estimation. */
+	u32 fbe_ack_seq;
+	u32 fbe_last_ack_seq;
+
+	/* timing */
+	u64 fbe_time_first_of_round_send;
+	u64 fbe_time_end_of_round_send;
+	u64 fbe_time_last_send;
+	u64 fbe_time_used;
+	u64 fbe_time_wait;
+	u64 fbe_send_gap;
+	u64 fbe_send_gap_max;
+
+	/* RTT/BDP estimation */
+	u32 fbe_min_rtt;
+	u32 fbe_bdp;
+	u32 fbe_throughput;
+
+	/* socket queue observation */
+	u64 fbe_wmem_last;
+	u64 fbe_wmem;
+	u32 fbe_est_rq;
+
+	/* state counters */
+	u32 fbe_init_wind_flag;
+	u32 fbe_round_flag;
+	u32 fbe_generation;
+
+	/* Boolean state is kept compact because tcp_sock exists per flow. */
+	u8 fbe_flag;
+	u8 fbe_cal_bdp_start_flag;
+	u8 fbe_calc;
+	u8 fbe_reach_thresh;
+	u8 fbe_wmem_add_flag;
+	u8 fbe_active;
+	u8 fbe_queue_correction_pending;
+	/* FBE new code end */
 };
 
 enum tsq_enum {

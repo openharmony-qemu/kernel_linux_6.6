@@ -17,6 +17,9 @@
 #define ERROR_DESC_MAX_LEN   512
 #define LOG_FLAG             "VALIDLOG"
 
+/* BBOX_SAVE_DONE_FILENAME */
+#define BBOX_SAVE_DONE_FILENAME   "/DONE"
+
 /* module type */
 #define MODULE_SYSTEM        "SYSTEM"
 
@@ -80,5 +83,7 @@ int bbox_notify_error(const char event[EVENT_MAX_LEN],
 		const char module[MODULE_MAX_LEN],
 		const char error_desc[ERROR_DESC_MAX_LEN],
 		int need_sys_reset);
+
+int bbox_save_done(const char *logpath);
 
 #endif /* BLACKBOX_H */

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (c) 2026 Harbin Institute of Technology
+ */
 #include <linux/math64.h>
 #include <linux/module.h>
 #include <net/tcp.h>
@@ -64,8 +67,10 @@ static void tcp_mytcp_pkts_acked(struct sock *sk, const struct ack_sample *sampl
 	struct tcp_sock *tp = tcp_sk(sk);
 	u32 kernel_min_rtt;
 
-	if (sample->rtt_us < 0)
+	if (sample->rtt_us < 0) {
+		tp->my_ip_rtt = 0;
 		return;
+	}
 	tp->my_ip_rtt = sample->rtt_us;
 	kernel_min_rtt = tcp_min_rtt(tp);
 	if (kernel_min_rtt && kernel_min_rtt != U32_MAX)
@@ -314,7 +319,7 @@ static void tcp_mytcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 			tp->mytcp_acked_bytes = ack - tp->mytcp_acked_seq_last;
 			interval_us = div_u64(mytcp->time_now - mytcp->time_last, NSEC_PER_USEC);
 			if (!interval_us)
-				return;
+				goto reset_round;
 			mytcp->throughput_now =
 				min_t(u64, div64_u64((u64)tp->mytcp_bytes_send * 8, interval_us),
 				      U32_MAX);
@@ -384,6 +389,7 @@ static void tcp_mytcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 				if (tp->snd_cwnd > bdp_cap)
 					tp->snd_cwnd = min_t(u64, bdp_cap, U32_MAX);
 			}
+reset_round:
 			if (tp->snd_cwnd < 10)
 				tp->snd_cwnd = 10;
 
@@ -395,13 +401,14 @@ static void tcp_mytcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 			tp->snd_cwnd = mytcp->cwnd_hold;
 		}
 	} else {
-		u64 samples = (u64)tp->mytcp_this_rtt_count + 1;
-		u64 rtt_sum = (u64)tp->mytcp_average_rtt * tp->mytcp_this_rtt_count +
-			      tp->my_ip_rtt;
+		if (tp->my_ip_rtt) {
+			u64 samples = (u64)tp->mytcp_this_rtt_count + 1;
+			u64 rtt_sum = (u64)tp->mytcp_average_rtt * tp->mytcp_this_rtt_count +
+				      tp->my_ip_rtt;
 
-		tp->mytcp_average_rtt = div64_u64(rtt_sum, samples);
-
-		tp->mytcp_this_rtt_count = min_t(u64, samples, U32_MAX);
+			tp->mytcp_average_rtt = div64_u64(rtt_sum, samples);
+			tp->mytcp_this_rtt_count = min_t(u64, samples, U32_MAX);
+		}
 
 		tp->snd_cwnd = mytcp->cwnd_hold;
 	}

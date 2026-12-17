@@ -39,6 +39,5 @@ void file_close(struct file *filp);
 ssize_t file_read(struct file *file, loff_t offset, unsigned char *data,
 				  size_t size);
 int file_delete(struct file *filp);
-char *getfullpath(struct file *filp);
 
 #endif /* BLACKBOX_COMMON_H */

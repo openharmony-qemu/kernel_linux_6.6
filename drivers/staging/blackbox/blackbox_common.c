@@ -40,7 +40,6 @@ int full_write_file(const char *pfile_path, char *buf,
 		size_t buf_size, bool is_append)
 {
 	struct file *filp = NULL;
-	char *pathname = NULL;
 	loff_t pos = 0;
 	int ret = -1;
 
@@ -61,8 +60,7 @@ int full_write_file(const char *pfile_path, char *buf,
 	file_close(filp);
 
 	if (ret < 0) {
-		pathname = getfullpath(filp);
-		bbox_print_err("write [%s] failed! [%d]\n", pathname ? pathname : "", ret);
+		bbox_print_err("write [%s] failed! [%d]\n", pfile_path, ret);
 		return ret;
 	}
 
@@ -173,8 +171,6 @@ unsigned long long get_ticks(void)
 
 	struct timespec64 uptime;
 
-	ktime_get_ts64(&uptime);
-
 	ktime_get_boottime_ts64(&uptime);
 
 	return (u64)uptime.tv_sec;
@@ -232,24 +228,4 @@ int file_delete(struct file *filp)
 	unlock_dir(parent);
 
 	return ret;
-}
-
-char *getfullpath(struct file *filp)
-{
-	char *buf = NULL, *path = NULL;
-
-	if (unlikely(!filp))
-		return NULL;
-
-	buf = kmalloc(PATH_MAX, GFP_KERNEL);
-	if (unlikely(!buf))
-		return NULL;
-	memset(buf, 0, PATH_MAX);
-
-	// get the path
-	path = d_path(&filp->f_path, buf, PATH_MAX);
-
-	kfree(buf);
-
-	return path;
 }

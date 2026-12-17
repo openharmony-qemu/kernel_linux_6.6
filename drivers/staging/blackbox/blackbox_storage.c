@@ -82,13 +82,13 @@ static bool is_pstore_part_ready(char *pstore_file)
 	bool is_ready = false;
 
 	if (unlikely(!pstore_file))
-		return -EINVAL;
-	memset(pstore_file, 0, sizeof(*pstore_file));
+		return false;
+	memset(pstore_file, 0, PATH_MAX_LEN);
 
 	filp = file_open(PSTORE_MOUNT_POINT, O_RDONLY, 0);
 	if (IS_ERR(filp)) {
 		bbox_print_err("open %s failed! err is [%ld]\n", PSTORE_MOUNT_POINT, PTR_ERR(filp));
-		return -EBADF;
+		return false;
 	}
 
 	full_path = vmalloc(PATH_MAX_LEN);
@@ -124,10 +124,9 @@ static int get_log_by_pstore(void *in, unsigned int inlen)
 {
 	char pstore_file[PATH_MAX_LEN];
 	struct file *filp = NULL;
-	char *pathname = NULL;
 	void *pbuf = NULL;
 	loff_t pos = 0;
-	static int retry;
+	int retry = 0;
 	int ret = -1;
 
 	memset(pstore_file, 0, PATH_MAX_LEN);
@@ -146,11 +145,11 @@ static int get_log_by_pstore(void *in, unsigned int inlen)
 			return -EBADF;
 		}
 
-		printk("bbox %s %d, read %s is succ\n", __func__, __LINE__, getfullpath(filp) ? getfullpath(filp) : "");
+		pr_info("bbox %s %d, read %s is succ\n", __func__, __LINE__, pstore_file);
 		g_blackbox_flag = true;
 
-		file_close(filp);
 		file_delete(filp);
+		file_close(filp);
 		return 0;
 	}
 

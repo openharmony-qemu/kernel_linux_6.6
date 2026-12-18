@@ -1048,11 +1048,8 @@ enum tcp_ca_ack_event_flags {
 #ifdef CONFIG_TCP_FBE
 /* Opt in only after implementing FBE startup correction and state cleanup. */
 #define TCP_CONG_FBE		0x4
-#define TCP_CONG_MASK	(TCP_CONG_NON_RESTRICTED | TCP_CONG_NEEDS_ECN | \
-			 TCP_CONG_FBE)
-#else
-#define TCP_CONG_MASK	(TCP_CONG_NON_RESTRICTED | TCP_CONG_NEEDS_ECN)
 #endif
+#define TCP_CONG_MASK	(TCP_CONG_NON_RESTRICTED | TCP_CONG_NEEDS_ECN)
 
 union tcp_cc_info;
 

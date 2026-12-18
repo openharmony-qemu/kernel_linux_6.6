@@ -12,7 +12,7 @@ struct mytcp {
 	u64 time_now;
 	u32 beg_snd_nxt;
 	u32 cwnd_last;
-	u32 one_full_ronund_send;
+	u32 one_full_round_send;
 	u32 threshold;
 	u32 cwnd_hold;
 	u32 full_flag_1;

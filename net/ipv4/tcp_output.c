@@ -1469,7 +1469,7 @@ static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,
 #if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
 	if (tcp_mytcp_active(sk)) {
 		tp->mytcp_wmem_last = refcount_read(&sk->sk_wmem_alloc);
-		tp->mytcp_wmem = refcount_read(&sk->sk_wmem_alloc);
+		tp->mytcp_wmem = tp->mytcp_wmem_last;
 		tp->mytcp_est_queue = tp->mytcp_wmem / TCP_MYTCP_QUEUE_UNIT_BYTES;
 		tp->mytcp_wmem_add_flag = 1;
 	}

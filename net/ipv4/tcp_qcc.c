@@ -177,8 +177,8 @@ static void tcp_mytcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 
 	if (mytcp->min_queue_within_t > 0 &&
 	    mytcp->max_queue_within_t > mytcp->min_queue_within_t) {
-		mytcp->one_full_ronund_send = mytcp->max_queue_within_t - mytcp->min_queue_within_t;
-		mytcp->threshold = (mytcp->one_full_ronund_send * 5) / 100;
+		mytcp->one_full_round_send = mytcp->max_queue_within_t - mytcp->min_queue_within_t;
+		mytcp->threshold = (mytcp->one_full_round_send * 5) / 100;
 
 		if (mytcp_min_queue_budget > mytcp->threshold)
 			mytcp->threshold = mytcp_min_queue_budget;
@@ -263,7 +263,8 @@ static void tcp_mytcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 			}
 
 			mytcp->max_queue_within_t = 0;
-
+			tp->mytcp_est_queue_last = 0;
+			tp->mytcp_est_max_queue = 0;
 			tp->mytcp_est_max_queue_real = 0;
 
 			mytcp->cwnd_hold = tp->snd_cwnd;
@@ -285,7 +286,8 @@ static void tcp_mytcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 			}
 
 			mytcp->max_queue_within_t = 0;
-
+			tp->mytcp_est_queue_last = 0;
+			tp->mytcp_est_max_queue = 0;
 			tp->mytcp_est_max_queue_real = 0;
 
 			if (tp->snd_cwnd < 10)

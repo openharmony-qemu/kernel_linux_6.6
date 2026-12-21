@@ -36,6 +36,41 @@ void change_own(char *path, int uid, int gid)
 		bbox_print_err("ksys_chown [%s] failed, ret: %d\n", path, ret);
 }
 
+int bbox_save_done(const char *logpath)
+{
+	char done_file_path[PATH_MAX_LEN];
+	struct file *filp = NULL;
+	int ret;
+
+	if (unlikely(!logpath)) {
+		bbox_print_err("logpath is NULL!\n");
+		return -EINVAL;
+	}
+
+	memset(done_file_path, 0, sizeof(done_file_path));
+	ret = scnprintf(done_file_path, sizeof(done_file_path) - 1,
+			"%s/%s", logpath, BBOX_SAVE_DONE_FILENAME);
+	if (ret <= 0 || ret >= sizeof(done_file_path) - 1) {
+		bbox_print_err("format done path [%s] failed, ret: %d\n",
+				logpath, ret);
+		return -EINVAL;
+	}
+
+	filp = file_open(done_file_path, O_CREAT | O_WRONLY | O_APPEND,
+			BBOX_FILE_LIMIT);
+	if (IS_ERR(filp)) {
+		bbox_print_err("open %s failed! [%ld]\n",
+				done_file_path, PTR_ERR(filp));
+		return -EBADF;
+	}
+	file_close(filp);
+
+	change_own(done_file_path, AID_ROOT, AID_SYSTEM);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(bbox_save_done);
+
 int full_write_file(const char *pfile_path, char *buf,
 		size_t buf_size, bool is_append)
 {

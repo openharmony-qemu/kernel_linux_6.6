@@ -341,6 +341,8 @@ static void save_log_without_reset(struct error_info *info)
 	}
 	invoke_module_ops(log_dir, info, ops);
 	save_history_log(CONFIG_BLACKBOX_LOG_ROOT_PATH, info, timestamp, 0);
+	if (log_dir)
+		bbox_save_done(log_dir);
 	kfree(log_dir);
 }
 
@@ -416,11 +418,13 @@ static void do_save_last_log(const struct bbox_ops *ops, struct error_info *info
 	format_log_dir(log_dir, PATH_MAX_LEN, CONFIG_BLACKBOX_LOG_ROOT_PATH,
 				   info->error_time);
 	create_log_dir(log_dir);
-	if (ops->ops.save_last_log(log_dir, (struct error_info *)info) == 0)
+	if (ops->ops.save_last_log(log_dir, (struct error_info *)info) == 0) {
 		save_history_log(CONFIG_BLACKBOX_LOG_ROOT_PATH,
 					(struct error_info *)info, info->error_time, 1);
-	else
+		bbox_save_done(log_dir);
+	} else {
 		bbox_print_err("[%s] failed to save log!\n", ops->ops.module);
+	}
 	kfree(log_dir);
 }
 

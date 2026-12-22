@@ -438,6 +438,22 @@ tcp_ecn_fallback - BOOLEAN
 tcp_fack - BOOLEAN
 	This is a legacy option, it has no effect anymore.
 
+tcp_fbe_enable - BOOLEAN
+	Enable fast bandwidth estimation (FBE) during TCP slow start in
+	this network namespace. Set to 0 to disable or 1 to enable.
+	Requires CONFIG_TCP_FBE and a congestion control algorithm that
+	supports FBE, such as CUBIC.
+
+	Default: 0 (disabled)
+
+tcp_fbe_max_bw_mbps - INTEGER
+	Upper bound on the bandwidth estimate used to calculate the
+	bandwidth-delay product during FBE slow start in this network
+	namespace. Valid values range from 1 to 100000 Mbit/s.
+	Available with CONFIG_TCP_FBE.
+
+	Default: 300 Mbit/s
+
 tcp_fin_timeout - INTEGER
 	The length of time an orphaned (no longer referenced by any
 	application) connection will remain in the FIN_WAIT_2 state

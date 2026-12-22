@@ -321,10 +321,70 @@ tcp_friendliness:
 	ca->cnt = max(ca->cnt, 2U);
 }
 
+#ifdef CONFIG_TCP_FBE
+/* A local queue signal is not a TCP loss event.  Consume it here, before
+ * normal ACK-driven growth, and only while the initial CUBIC epoch has not
+ * started.  Recovery, HyStart exit and later slow starts own their windows.
+ */
+static bool cubictcp_fbe_correct_startup(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bictcp *ca = inet_csk_ca(sk);
+	u32 cwnd, reduced_cwnd;
+
+	if (!tp->fbe_queue_correction_pending)
+		return false;
+
+	/* Pause a pending request during transient Disorder. */
+	if (tcp_fbe_enabled(sk) && !tp->fbe_reach_thresh &&
+	    inet_csk(sk)->icsk_ca_state == TCP_CA_Disorder &&
+	    tcp_in_slow_start(tp) && tcp_in_initial_slowstart(tp) &&
+	    !ca->epoch_start && !ca->found)
+		return false;
+
+	tp->fbe_queue_correction_pending = 0;
+	if (tp->fbe_reach_thresh)
+		return false;
+	/* Disabled/generation-stale, recovery, CA or HyStart owns the window. */
+	if (!tcp_fbe_enabled(sk) ||
+	    inet_csk(sk)->icsk_ca_state != TCP_CA_Open ||
+	    !tcp_in_slow_start(tp) || !tcp_in_initial_slowstart(tp) ||
+	    ca->epoch_start || ca->found) {
+		tp->fbe_reach_thresh = 1;
+		return false;
+	}
+
+	/* Revalidate local queue pressure when the request is consumed. */
+	tp->fbe_est_rq = refcount_read(&sk->sk_wmem_alloc) /
+			 TCP_FBE_SKB_TRUESIZE_ESTIMATE;
+	if (tp->fbe_est_rq <= 20)
+		return false;
+
+	tp->fbe_reach_thresh = 1;
+	cwnd = tcp_snd_cwnd(tp);
+	reduced_cwnd = min(cwnd, max(cwnd >> 1, 2U));
+	tcp_snd_cwnd_set(tp, reduced_cwnd);
+	tp->snd_cwnd_cnt = 0;
+	/* Preserve the measured BDP; reach_thresh prevents its reapplication. */
+	return true;
+}
+#endif
+
 __bpf_kfunc static void cubictcp_cong_avoid(struct sock *sk, u32 ack, u32 acked)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
 	struct bictcp *ca = inet_csk_ca(sk);
+
+#ifdef CONFIG_TCP_FBE
+	if (tcp_fbe_enabled(sk) &&
+	    (!tcp_in_slow_start(tp) || !tcp_in_initial_slowstart(tp))) {
+		tcp_fbe_mark_active(tp);
+		tp->fbe_queue_correction_pending = 0;
+		tp->fbe_reach_thresh = 1;
+	}
+	if (cubictcp_fbe_correct_startup(sk))
+		return;
+#endif
 
 	if (!tcp_is_cwnd_limited(sk))
 		return;
@@ -357,6 +417,17 @@ __bpf_kfunc static u32 cubictcp_recalc_ssthresh(struct sock *sk)
 
 __bpf_kfunc static void cubictcp_state(struct sock *sk, u8 new_state)
 {
+#ifdef CONFIG_TCP_FBE
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (new_state != TCP_CA_Open && new_state != TCP_CA_Disorder &&
+	    (tcp_fbe_enabled(sk) || tcp_fbe_has_state(tp))) {
+		tcp_fbe_mark_active(tp);
+		tp->fbe_queue_correction_pending = 0;
+		tp->fbe_reach_thresh = 1;
+	}
+#endif
+
 	if (new_state == TCP_CA_Loss) {
 		bictcp_reset(inet_csk_ca(sk));
 		bictcp_hystart_reset(sk);
@@ -476,6 +547,9 @@ __bpf_kfunc static void cubictcp_acked(struct sock *sk, const struct ack_sample 
 }
 
 static struct tcp_congestion_ops cubictcp __read_mostly = {
+#ifdef CONFIG_TCP_FBE
+	.flags		= TCP_CONG_FBE,
+#endif
 	.init		= cubictcp_init,
 	.ssthresh	= cubictcp_recalc_ssthresh,
 	.cong_avoid	= cubictcp_cong_avoid,

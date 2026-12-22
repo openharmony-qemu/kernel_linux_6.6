@@ -26,6 +26,9 @@
 #include <linux/kref.h>
 #include <linux/ktime.h>
 #include <linux/indirect_call_wrapper.h>
+#ifdef CONFIG_TCP_FBE
+#include <linux/string.h>
+#endif
 
 #include <net/inet_connection_sock.h>
 #include <net/inet_timewait_sock.h>
@@ -1042,6 +1045,10 @@ enum tcp_ca_ack_event_flags {
 #define TCP_CONG_NON_RESTRICTED 0x1
 /* Requires ECN/ECT set on all packets */
 #define TCP_CONG_NEEDS_ECN	0x2
+#ifdef CONFIG_TCP_FBE
+/* Opt in only after implementing FBE startup correction and state cleanup. */
+#define TCP_CONG_FBE		0x4
+#endif
 #define TCP_CONG_MASK	(TCP_CONG_NON_RESTRICTED | TCP_CONG_NEEDS_ECN)
 
 union tcp_cc_info;
@@ -1214,6 +1221,80 @@ static inline bool tcp_is_reno(const struct tcp_sock *tp)
 {
 	return !tcp_is_sack(tp);
 }
+
+#ifdef CONFIG_TCP_FBE
+static inline bool tcp_fbe_enabled(const struct sock *sk)
+{
+	const struct tcp_congestion_ops *ca;
+	const struct tcp_sock *tp = tcp_sk(sk);
+	const struct net *net = sock_net(sk);
+
+	if (!READ_ONCE(net->ipv4.sysctl_tcp_fbe_enable))
+		return false;
+
+	/* Capability is explicit; the algorithm name is not an interface. */
+	ca = inet_csk(sk)->icsk_ca_ops;
+	if (!ca || !(ca->flags & TCP_CONG_FBE))
+		return false;
+
+	/* A completed off/on transition invalidates old per-flow requests. */
+	return !READ_ONCE(tp->fbe_active) ||
+	       tp->fbe_generation == (u32)atomic_read(&net->ipv4.tcp_fbe_generation);
+}
+
+/* Byte floor used only during initial slow start in TCP_CA_Open. */
+#define TCP_FBE_FASTSTART_TSQ_LIMIT	43800UL
+#define TCP_FBE_SKB_TRUESIZE_ESTIMATE	2304U
+#define TCP_FBE_DEFAULT_MAX_BW_MBPS	300U
+
+static inline bool tcp_fbe_has_state(const struct tcp_sock *tp)
+{
+	return !!READ_ONCE(tp->fbe_active);
+}
+
+static inline void tcp_fbe_mark_active(struct tcp_sock *tp)
+{
+	if (!READ_ONCE(tp->fbe_active)) {
+		const struct net *net = sock_net(&tp->inet_conn.icsk_inet.sk);
+
+		tp->fbe_generation = (u32)atomic_read(&net->ipv4.tcp_fbe_generation);
+	}
+	WRITE_ONCE(tp->fbe_active, 1);
+}
+
+static inline void tcp_fbe_reset_state(struct tcp_sock *tp)
+{
+	tp->fbe_bytes_sent_count = 0;
+	tp->fbe_bytes_acked_count = 0;
+	tp->fbe_start_of_round_seq = 0;
+	tp->fbe_ack_seq = 0;
+	tp->fbe_last_ack_seq = 0;
+	tp->fbe_time_first_of_round_send = 0;
+	tp->fbe_time_end_of_round_send = 0;
+	tp->fbe_time_last_send = 0;
+	tp->fbe_time_used = 0;
+	tp->fbe_time_wait = 0;
+	tp->fbe_send_gap = 0;
+	tp->fbe_send_gap_max = 0;
+	tp->fbe_min_rtt = 0;
+	tp->fbe_bdp = 0;
+	tp->fbe_throughput = 0;
+	tp->fbe_wmem_last = 0;
+	tp->fbe_wmem = 0;
+	tp->fbe_est_rq = 0;
+	tp->fbe_flag = 0;
+	tp->fbe_cal_bdp_start_flag = 0;
+	tp->fbe_init_wind_flag = 0;
+	tp->fbe_calc = 0;
+	tp->fbe_reach_thresh = 0;
+	tp->fbe_wmem_add_flag = 0;
+	tp->fbe_round_flag = 0;
+	/* tcp_fbe_mark_active() resamples the generation on next activation. */
+	tp->fbe_generation = 0;
+	tp->fbe_queue_correction_pending = 0;
+	WRITE_ONCE(tp->fbe_active, 0);
+}
+#endif
 
 static inline unsigned int tcp_left_out(const struct tcp_sock *tp)
 {

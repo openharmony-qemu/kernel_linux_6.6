@@ -1154,6 +1154,21 @@ void tcp_get_allowed_congestion_control(char *buf, size_t len);
 int tcp_set_allowed_congestion_control(char *allowed);
 int tcp_set_congestion_control(struct sock *sk, const char *name, bool load,
 			       bool cap_net_admin);
+
+#if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
+/* Queue estimates are in 2304-byte socket-memory units, not skb counts. */
+#define TCP_MYTCP_QUEUE_UNIT_BYTES 2304U
+#endif
+
+static inline bool tcp_mytcp_active(const struct sock *sk)
+{
+#if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
+	return tcp_sk(sk)->mytcp_enable_flag;
+#else
+	return false;
+#endif
+}
+
 u32 tcp_slow_start(struct tcp_sock *tp, u32 acked);
 void tcp_cong_avoid_ai(struct tcp_sock *tp, u32 w, u32 acked);
 

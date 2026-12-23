@@ -505,6 +505,27 @@ struct tcp_sock {
 	u8 fbe_active;
 	u8 fbe_queue_correction_pending;
 #endif
+
+#if IS_ENABLED(CONFIG_TCP_CONG_MYTCP)
+	u32 mytcp_wmem_last;
+	u32 mytcp_wmem;
+	u32 mytcp_est_rq;
+	u32 mytcp_est_queue;
+	u32 mytcp_est_max_queue;
+	u32 mytcp_est_max_queue_real;
+	u32 mytcp_est_queue_last;
+	u32 mytcp_bytes_send;
+	u32 mytcp_acked_bytes;
+	u32 mytcp_acked_seq_last;
+	u32 my_ip_rtt;
+	u32 mytcp_average_rtt;
+	u32 mytcp_this_rtt_count;
+	bool mytcp_enable_flag;
+	bool mytcp_wmem_add_flag;
+	bool mytcp_round_flag;
+	bool mytcp_ece_flag;
+	bool exit_slow_start_flag;
+#endif
 };
 
 enum tsq_enum {
